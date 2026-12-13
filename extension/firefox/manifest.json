@@ -1,0 +1,35 @@
+{
+  "manifest_version": 2,
+  "name": "DownloadsWatcher",
+  "version": "2.2.0",
+  "description": "Lista e abre seus downloads organizados direto pelo novo caminho.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "permissions": [
+    "http://127.0.0.1:17843/*"
+  ],
+  "browser_action": {
+    "default_title": "Downloads",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png"
+    }
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "{8d4a2b7c-3f1e-4b9a-9c6d-5e2f8a1b4c3d}",
+      "strict_min_version": "109.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  }
+}
