@@ -1,7 +1,7 @@
 ﻿{
   "manifest_version": 3,
   "name": "DownloadsWatcher",
-  "version": "2.5.0",
+  "version": "2.5.1",
   "description": "Organiza downloads do Chrome direto nas subpastas corretas, com animacao e preview.",
   "icons": {
     "16": "icons/icon-16.png",

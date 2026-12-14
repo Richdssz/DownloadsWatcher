@@ -52,6 +52,28 @@ body {
   margin: 0;
 }
 
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.refresh-btn {
+  width: 24px;
+  height: 24px;
+  font-size: 14px;
+  line-height: 1;
+}
+
+@keyframes spinOnce {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.refresh-btn.spinning {
+  animation: spinOnce 420ms ease;
+}
+
 .active-section {
   border-bottom: 1px solid var(--panel-sep);
   background: rgba(56, 189, 248, 0.04);
@@ -108,9 +130,36 @@ body {
   font-size: 10.5px;
   color: var(--accent);
   background: var(--accent-bg);
-  padding: 1px 6px;
+  padding: 1px 7px;
   border-radius: 999px;
   flex-shrink: 0;
+}
+
+.active-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.active-controls .action-btn {
+  width: 24px;
+  height: 24px;
+}
+
+.active-controls .action-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.progress-fill.paused {
+  background: var(--panel-muted);
+  animation: none;
+}
+
+.progress-fill.interrupted {
+  background: #ef4444;
+  animation: none;
 }
 
 .progress-track {

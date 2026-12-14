@@ -151,17 +151,23 @@ async function stepAnimation() {
   if (active.length > 0) {
     let total = 0;
     let received = 0;
+    let allPaused = true;
     for (const item of active) {
+      if (!item.paused) allPaused = false;
       if (item.totalBytes > 0) {
         total += item.totalBytes;
         received += Math.max(0, item.bytesReceived || 0);
       }
     }
     const progress = total > 0 ? received / total : ((tick % 10) / 10);
-    const pctText = total > 0 ? `${Math.round(progress * 100)}%` : '...';
-    chrome.action.setIcon({ imageData: { 32: drawFrame({ mode: 'downloading', progress, step: tick }) } });
-    chrome.action.setBadgeBackgroundColor({ color: '#0284c7' });
+    const pctText = allPaused ? 'II' : (total > 0 ? `${Math.round(progress * 100)}%` : '...');
+    chrome.action.setIcon({ imageData: { 32: drawFrame({ mode: 'downloading', progress, step: allPaused ? 0 : tick }) } });
+    chrome.action.setBadgeBackgroundColor({ color: allPaused ? '#52525b' : '#0284c7' });
     chrome.action.setBadgeText({ text: pctText });
+    if (allPaused) {
+      clearInterval(animTimer);
+      animTimer = null;
+    }
     return;
   }
 
@@ -204,7 +210,7 @@ chrome.downloads.onChanged.addListener(delta => {
   if (delta.state && delta.state.current === 'complete') {
     completeUntil = Date.now() + 2600;
     ensureAnimating();
-  } else if (delta.state && delta.state.current === 'in_progress') {
+  } else if ((delta.state && delta.state.current === 'in_progress') || delta.paused || (delta.state && delta.state.current === 'interrupted')) {
     ensureAnimating();
   }
 });

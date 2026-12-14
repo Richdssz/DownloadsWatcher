@@ -165,7 +165,7 @@ fn process(cfg: &Cfg, tracked: &mut HashMap<PathBuf, Tracked>) {
             if now.duration_since(st.first_seen) < Duration::from_secs(30) {
                 continue;
             }
-        } else if st.stable < 2 {
+        } else if st.stable < 1 {
             continue;
         }
         if !exclusive(&path) {
@@ -510,7 +510,7 @@ fn main() {
         let mut tracked: HashMap<PathBuf, Tracked> = HashMap::new();
         loop {
             process(&c2, &mut tracked);
-            thread::sleep(Duration::from_secs(2));
+            thread::sleep(Duration::from_millis(500));
         }
     });
 

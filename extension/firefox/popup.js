@@ -3,6 +3,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const extApi = typeof browser !== 'undefined' ? browser : chrome;
 
 const statusEl = document.querySelector('#status');
+const refreshBtn = document.querySelector('#refresh-btn');
 const activeSection = document.querySelector('#active-section');
 const activeListEl = document.querySelector('#active-items');
 const listEl = document.querySelector('#items');
@@ -111,6 +112,22 @@ function makeVisualIcon(row) {
   return categoryIcon(row.category);
 }
 
+function pauseIcon() {
+  return makeSvg(['M9 6v12', 'M15 6v12']);
+}
+
+function playIcon() {
+  return makeSvg(['M8 5l11 7-11 7z']);
+}
+
+function retryIcon() {
+  return makeSvg(['M21 12a9 9 0 1 1-2.64-6.36', 'M21 3v6h-6']);
+}
+
+function cancelIcon() {
+  return makeSvg(['M18 6L6 18', 'M6 6l12 12']);
+}
+
 function folderIcon() {
   return makeSvg(['M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z']);
 }
@@ -142,70 +159,182 @@ async function postPath(endpoint, filePath) {
   return res.ok;
 }
 
-function renderActiveDownloads(items) {
-  activeListEl.textContent = '';
-  if (!items || !items.length) {
-    activeSection.hidden = true;
-    return 0;
+const activeRowsById = new Map();
+
+function createActiveRow(item) {
+  const li = document.createElement('li');
+  li.className = 'active-row';
+
+  const top = document.createElement('div');
+  top.className = 'active-top';
+
+  const nameEl = document.createElement('span');
+  nameEl.className = 'active-name';
+
+  const controls = document.createElement('div');
+  controls.className = 'active-controls';
+
+  const badgeEl = document.createElement('span');
+  badgeEl.className = 'active-badge';
+
+  const primaryBtn = document.createElement('button');
+  primaryBtn.type = 'button';
+  primaryBtn.className = 'action-btn';
+
+  const secondaryBtn = document.createElement('button');
+  secondaryBtn.type = 'button';
+  secondaryBtn.className = 'action-btn';
+
+  controls.append(badgeEl, primaryBtn, secondaryBtn);
+  top.append(nameEl, controls);
+
+  const track = document.createElement('div');
+  track.className = 'progress-track';
+  const fill = document.createElement('div');
+  fill.className = 'progress-fill';
+  track.append(fill);
+
+  const meta = document.createElement('div');
+  meta.className = 'active-meta';
+  const leftMeta = document.createElement('span');
+  const rightMeta = document.createElement('span');
+  meta.append(leftMeta, rightMeta);
+
+  li.append(top, track, meta);
+
+  const refs = {
+    li, nameEl, badgeEl, primaryBtn, secondaryBtn, fill, leftMeta, rightMeta,
+    item, modeKey: ''
+  };
+
+  primaryBtn.addEventListener('click', () => {
+    const cur = refs.item;
+    if (cur.state === 'interrupted') {
+      if (cur.url && /^https?:/i.test(cur.url)) {
+        extApi.downloads.download({ url: cur.url }, () => {
+          extApi.downloads.erase({ id: cur.id }, () => refreshActive());
+        });
+      }
+      return;
+    }
+    const fn = cur.paused ? extApi.downloads.resume : extApi.downloads.pause;
+    fn(cur.id, () => refreshActive());
+  });
+
+  secondaryBtn.addEventListener('click', () => {
+    const cur = refs.item;
+    if (cur.state === 'interrupted') {
+      extApi.downloads.erase({ id: cur.id }, () => refreshActive());
+    } else {
+      extApi.downloads.cancel(cur.id, () => refreshActive());
+    }
+  });
+
+  return refs;
+}
+
+function updateActiveRow(refs, item) {
+  refs.item = item;
+  const name = (item.filename || item.url || 'download').replace(/\\/g, '/').split('/').pop() || 'download';
+  const total = item.totalBytes > 0 ? item.totalBytes : 0;
+  const recv = Math.max(0, item.bytesReceived || 0);
+  const pct = total > 0 ? Math.min(100, Math.round((recv / total) * 100)) : null;
+  const interrupted = item.state === 'interrupted';
+  const paused = !interrupted && Boolean(item.paused);
+
+  refs.nameEl.textContent = name;
+  refs.badgeEl.textContent = categoryOf(name);
+  refs.fill.style.width = interrupted ? `${Math.max(4, pct || 100)}%` : (pct !== null ? `${Math.max(4, pct)}%` : '40%');
+  refs.fill.classList.toggle('paused', paused);
+  refs.fill.classList.toggle('interrupted', interrupted);
+
+  const modeKey = interrupted ? 'interrupted' : (paused ? 'paused' : 'active');
+  if (refs.modeKey !== modeKey) {
+    refs.modeKey = modeKey;
+    refs.primaryBtn.textContent = '';
+    refs.secondaryBtn.textContent = '';
+    if (interrupted) {
+      const canRetry = Boolean(item.url && /^https?:/i.test(item.url));
+      refs.primaryBtn.hidden = !canRetry;
+      if (canRetry) {
+        refs.primaryBtn.append(retryIcon());
+        refs.primaryBtn.title = 'Baixar novamente';
+      }
+      refs.secondaryBtn.append(cancelIcon());
+      refs.secondaryBtn.title = 'Remover da lista';
+    } else {
+      refs.primaryBtn.hidden = paused && item.canResume === false;
+      refs.primaryBtn.append(paused ? playIcon() : pauseIcon());
+      refs.primaryBtn.title = paused ? 'Retomar download' : 'Pausar download';
+      refs.secondaryBtn.append(cancelIcon());
+      refs.secondaryBtn.title = 'Cancelar download';
+    }
   }
 
-  activeSection.hidden = false;
-  items.forEach(item => {
-    const li = document.createElement('li');
-    li.className = 'active-row';
+  if (interrupted) {
+    refs.leftMeta.textContent = total > 0 ? `${formatSize(recv)} / ${formatSize(total)}` : formatSize(recv);
+    refs.rightMeta.textContent = item.error === 'USER_CANCELED' ? 'Cancelado' : 'Interrompido';
+    return;
+  }
 
-    const name = (item.filename || item.url || 'download').replace(/\\/g, '/').split('/').pop() || 'download';
-    const total = item.totalBytes > 0 ? item.totalBytes : 0;
-    const recv = Math.max(0, item.bytesReceived || 0);
-    const pct = total > 0 ? Math.min(100, Math.round((recv / total) * 100)) : null;
+  const elapsedSec = item.startTime ? Math.max(0.5, (Date.now() - new Date(item.startTime).getTime()) / 1000) : 0;
+  const speedBps = !paused && elapsedSec > 0 && recv > 0 ? recv / elapsedSec : 0;
 
-    const elapsedSec = item.startTime ? Math.max(0.5, (Date.now() - new Date(item.startTime).getTime()) / 1000) : 0;
-    const speedBps = elapsedSec > 0 && recv > 0 ? recv / elapsedSec : 0;
-
-    let etaText = 'Calculando tempo…';
+  let etaText = paused ? 'Pausado' : 'Calculando tempo…';
+  if (!paused) {
     if (item.estimatedEndTime) {
       const secLeft = (new Date(item.estimatedEndTime).getTime() - Date.now()) / 1000;
       if (secLeft >= 0) etaText = formatEta(secLeft);
     } else if (total > 0 && speedBps > 0) {
       etaText = formatEta((total - recv) / speedBps);
     }
+  }
 
-    const top = document.createElement('div');
-    top.className = 'active-top';
-    const nameEl = document.createElement('span');
-    nameEl.className = 'active-name';
-    nameEl.textContent = name;
-    const badgeEl = document.createElement('span');
-    badgeEl.className = 'active-badge';
-    badgeEl.textContent = `→ ${categoryOf(name)}`;
-    top.append(nameEl, badgeEl);
-
-    const track = document.createElement('div');
-    track.className = 'progress-track';
-    const fill = document.createElement('div');
-    fill.className = 'progress-fill';
-    fill.style.width = pct !== null ? `${Math.max(4, pct)}%` : '40%';
-    track.append(fill);
-
-    const meta = document.createElement('div');
-    meta.className = 'active-meta';
-    const leftMeta = document.createElement('span');
-    const speedText = speedBps > 0 ? ` · ${formatSize(speedBps)}/s` : '';
-    leftMeta.textContent = total > 0
-      ? `${pct}% · ${formatSize(recv)} / ${formatSize(total)}${speedText}`
-      : `${formatSize(recv)} baixados${speedText}`;
-    const rightMeta = document.createElement('span');
-    rightMeta.textContent = etaText;
-    meta.append(leftMeta, rightMeta);
-
-    li.append(top, track, meta);
-    activeListEl.append(li);
-  });
-
-  return items.length;
+  const speedText = speedBps > 0 ? ` · ${formatSize(speedBps)}/s` : '';
+  refs.leftMeta.textContent = total > 0
+    ? `${pct}% · ${formatSize(recv)} / ${formatSize(total)}${speedText}`
+    : `${formatSize(recv)} baixados${speedText}`;
+  refs.rightMeta.textContent = etaText;
 }
 
+function renderActiveDownloads(items) {
+  const list = items || [];
+  if (!list.length) {
+    activeSection.hidden = true;
+    activeRowsById.clear();
+    activeListEl.textContent = '';
+    return 0;
+  }
+
+  activeSection.hidden = false;
+  const currentIds = new Set(list.map(i => i.id));
+  for (const [id, refs] of activeRowsById.entries()) {
+    if (!currentIds.has(id)) {
+      refs.li.remove();
+      activeRowsById.delete(id);
+    }
+  }
+
+  list.forEach(item => {
+    let refs = activeRowsById.get(item.id);
+    if (!refs) {
+      refs = createActiveRow(item);
+      activeRowsById.set(item.id, refs);
+      activeListEl.append(refs.li);
+    }
+    updateActiveRow(refs, item);
+  });
+
+  return list.length;
+}
+
+let lastRecentSignature = '';
+
 function render(rows) {
+  const sig = rows.map(r => `${r.path}|${r.size}|${r.time}`).join('\n');
+  if (sig === lastRecentSignature) return;
+  lastRecentSignature = sig;
+
   listEl.textContent = '';
   if (!rows.length) {
     statusEl.textContent = '0 arquivos';
@@ -220,10 +349,9 @@ function render(rows) {
   statusEl.textContent = `${rows.length} recentes`;
   footerEl.textContent = 'Clique no arquivo para abrir · Pasta à direita para localizar';
 
-  rows.forEach((row, idx) => {
+  rows.forEach(row => {
     const li = document.createElement('li');
     li.className = 'download-row';
-    li.style.animationDelay = `${Math.min(idx * 18, 180)}ms`;
     if (row.url) {
       li.draggable = true;
       li.addEventListener('dragstart', ev => {
@@ -303,25 +431,38 @@ function render(rows) {
   });
 }
 
-let lastActiveCount = 0;
+let lastInProgressCount = 0;
+
+function searchDownloads(query) {
+  return new Promise(resolve => extApi.downloads.search(query, items => resolve(items || [])));
+}
 
 async function refreshActive() {
   if (!extApi.downloads) return;
-  const active = await new Promise(resolve => extApi.downloads.search({ state: 'in_progress' }, resolve));
-  const count = renderActiveDownloads(active);
-  if (lastActiveCount > 0 && count === 0) {
-    loadRecent();
+  const [inProgress, interrupted] = await Promise.all([
+    searchDownloads({ state: 'in_progress' }),
+    searchDownloads({ state: 'interrupted', limit: 3, orderBy: ['-startTime'] })
+  ]);
+  const cutoff = Date.now() - 15 * 60 * 1000;
+  const recentInterrupted = interrupted.filter(i => i.startTime && new Date(i.startTime).getTime() >= cutoff);
+  renderActiveDownloads([...inProgress, ...recentInterrupted]);
+
+  if (lastInProgressCount > 0 && inProgress.length === 0) {
+    setTimeout(loadRecent, 700);
+    setTimeout(loadRecent, 1600);
   }
-  lastActiveCount = count;
+  lastInProgressCount = inProgress.length;
 }
 
-async function loadRecent() {
+async function loadRecent(force = false) {
+  if (force) lastRecentSignature = '';
   try {
     const res = await fetch(`${API}/recent`);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const rows = await res.json();
     render(rows);
   } catch {
+    lastRecentSignature = '';
     statusEl.textContent = 'Offline';
     footerEl.textContent = 'Inicie o DownloadsWatcher.exe';
     listEl.textContent = '';
@@ -332,6 +473,15 @@ async function loadRecent() {
   }
 }
 
+refreshBtn.addEventListener('click', () => {
+  refreshBtn.classList.remove('spinning');
+  void refreshBtn.offsetWidth;
+  refreshBtn.classList.add('spinning');
+  refreshActive();
+  loadRecent(true);
+});
+
 refreshActive();
 loadRecent();
 setInterval(refreshActive, 500);
+setInterval(() => loadRecent(false), 1200);
