@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -308,6 +308,69 @@ class DownloadsWatcher
         }
     }
 
+    // Token aleatorio por execucao: so quem leu /recent (extensao) consegue montar a URL de /file
+    private static readonly string FileToken = Guid.NewGuid().ToString("N");
+
+    static bool IsExtensionOrigin(string origin)
+    {
+        return origin.StartsWith("moz-extension://", StringComparison.OrdinalIgnoreCase) ||
+               origin.StartsWith("chrome-extension://", StringComparison.OrdinalIgnoreCase);
+    }
+
+    static string MimeFor(string ext)
+    {
+        switch ((ext ?? "").ToLowerInvariant())
+        {
+            case ".pdf": return "application/pdf";
+            case ".png": return "image/png";
+            case ".jpg": case ".jpeg": return "image/jpeg";
+            case ".gif": return "image/gif";
+            case ".webp": return "image/webp";
+            case ".avif": return "image/avif";
+            case ".svg": return "image/svg+xml";
+            case ".bmp": return "image/bmp";
+            case ".ico": return "image/x-icon";
+            case ".mp4": case ".m4v": return "video/mp4";
+            case ".webm": return "video/webm";
+            case ".ogv": return "video/ogg";
+            case ".mp3": return "audio/mpeg";
+            case ".wav": return "audio/wav";
+            case ".flac": return "audio/flac";
+            case ".ogg": case ".opus": return "audio/ogg";
+            case ".m4a": return "audio/mp4";
+            case ".html": case ".htm": return "text/plain; charset=utf-8"; // nunca executa HTML local com origem 127.0.0.1
+            case ".txt": case ".md": case ".csv": case ".log": case ".xml": case ".js": case ".css": return "text/plain; charset=utf-8";
+            case ".json": return "application/json; charset=utf-8";
+            default: return null;
+        }
+    }
+
+    static void ServeFile(HttpListenerContext c)
+    {
+        string token = c.Request.QueryString["token"];
+        string validPath;
+        if (token != FileToken || !TryValidateDownloadsFile(c.Request.QueryString["path"], out validPath))
+        {
+            c.Response.StatusCode = 404;
+            c.Response.Close();
+            return;
+        }
+
+        string mime = MimeFor(Path.GetExtension(validPath));
+        string fileName = Path.GetFileName(validPath);
+        c.Response.ContentType = mime ?? "application/octet-stream";
+        if (mime == null)
+            c.Response.Headers.Add("Content-Disposition", "attachment; filename*=UTF-8''" + Uri.EscapeDataString(fileName));
+        c.Response.Headers.Add("X-Content-Type-Options", "nosniff");
+
+        using (var fs = new FileStream(validPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            c.Response.ContentLength64 = fs.Length;
+            fs.CopyTo(c.Response.OutputStream);
+        }
+        c.Response.Close();
+    }
+
     static string BuildRecentJson(int limit)
     {
         var items = new List<RecentItem>();
@@ -353,7 +416,8 @@ class DownloadsWatcher
               .Append("\",\"category\":\"").Append(Escape(it.Category))
               .Append("\",\"path\":\"").Append(Escape(it.FullPath))
               .Append("\",\"size\":").Append(it.Size)
-              .Append(",\"time\":\"").Append(it.TimeUtc.ToString("o")).Append("\"}");
+              .Append(",\"url\":\"").Append(Escape("http://127.0.0.1:17843/file?token=" + FileToken + "&path=" + Uri.EscapeDataString(it.FullPath)))
+              .Append("\",\"time\":\"").Append(it.TimeUtc.ToString("o")).Append("\"}");
         }
         sb.Append(']');
         return sb.ToString();
@@ -457,10 +521,28 @@ class DownloadsWatcher
                 var c = http.GetContext();
                 try
                 {
-                    c.Response.Headers.Add("Access-Control-Allow-Origin", "*");
-                    c.Response.Headers.Add("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-                    c.Response.Headers.Add("Access-Control-Allow-Headers", "Content-Type");
+                    // Apenas extensoes (Firefox/Chrome) podem chamar a API; paginas web comuns sao bloqueadas
+                    string origin = c.Request.Headers["Origin"] ?? "";
+                    if (origin.Length > 0)
+                    {
+                        if (!IsExtensionOrigin(origin))
+                        {
+                            c.Response.StatusCode = 403;
+                            c.Response.Close();
+                            continue;
+                        }
+                        c.Response.Headers.Add("Access-Control-Allow-Origin", origin);
+                        c.Response.Headers.Add("Vary", "Origin");
+                        c.Response.Headers.Add("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+                        c.Response.Headers.Add("Access-Control-Allow-Headers", "Content-Type");
+                    }
                     c.Response.Headers.Add("Cache-Control", "no-store");
+
+                    if (c.Request.Url != null && c.Request.Url.AbsolutePath == "/file" && c.Request.HttpMethod == "GET")
+                    {
+                        ServeFile(c);
+                        continue;
+                    }
 
                     if (c.Request.HttpMethod == "OPTIONS")
                     {
@@ -479,7 +561,7 @@ class DownloadsWatcher
                     }
                     else if (route == "/health")
                     {
-                        body = "{\"ok\":true,\"version\":\"2.1\"}";
+                        body = "{\"ok\":true,\"version\":\"2.3\"}";
                     }
                     else if (route == "/open" && c.Request.HttpMethod == "POST")
                     {

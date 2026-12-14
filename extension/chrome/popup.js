@@ -1,4 +1,4 @@
-const API = 'http://127.0.0.1:17843';
+﻿const API = 'http://127.0.0.1:17843';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const statusEl = document.querySelector('#status');
 const listEl = document.querySelector('#items');
@@ -117,11 +117,19 @@ function render(rows) {
   }
 
   statusEl.textContent = `${rows.length} recentes`;
-  footerEl.textContent = 'Clique no arquivo para abrir · Pasta à direita para localizar';
+  footerEl.textContent = 'Clique no arquivo para abrir Â· Pasta Ã  direita para localizar';
 
   rows.forEach(row => {
     const li = document.createElement('li');
     li.className = 'download-row';
+    if (row.url) {
+      li.draggable = true;
+      li.addEventListener('dragstart', ev => {
+        ev.dataTransfer.effectAllowed = 'copyLink';
+        ev.dataTransfer.setData('text/uri-list', row.url);
+        ev.dataTransfer.setData('text/plain', row.url);
+      });
+    }
 
     const mainBtn = document.createElement('button');
     mainBtn.type = 'button';
@@ -140,8 +148,8 @@ function render(rows) {
     const sizeText = formatSize(row.size);
     const folderName = row.category || 'Downloads';
     metaSpan.textContent = sizeText
-      ? `Concluído — ${sizeText} · ${folderName}`
-      : `Concluído · ${folderName}`;
+      ? `ConcluÃ­do â€” ${sizeText} Â· ${folderName}`
+      : `ConcluÃ­do Â· ${folderName}`;
 
     info.append(nameSpan, metaSpan);
     mainBtn.append(categoryIcon(row.category), info);
@@ -202,7 +210,7 @@ async function load() {
     footerEl.textContent = 'Inicie o DownloadsWatcher.exe';
     const empty = document.createElement('li');
     empty.className = 'empty';
-    empty.textContent = 'DownloadsWatcher.exe não está rodando.';
+    empty.textContent = 'DownloadsWatcher.exe nÃ£o estÃ¡ rodando.';
     listEl.append(empty);
   }
 }
