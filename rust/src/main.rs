@@ -1,4 +1,4 @@
-#![windows_subsystem = "windows"]
+﻿#![windows_subsystem = "windows"]
 
 use std::collections::{HashMap, HashSet};
 use std::env;
@@ -453,7 +453,7 @@ fn handle(cfg: Arc<Cfg>, mut req: Request) {
     let mut status = 200;
     let body = match (route.as_str(), &method) {
         ("/recent", _) => recent_json(&cfg, 30),
-        ("/health", _) => "{\"ok\":true,\"version\":\"rust-poc\"}".to_string(),
+        ("/health", _) => "{\"ok\":true,\"version\":\"3.0-rust\"}".to_string(),
         ("/open", Method::Post) | ("/reveal", Method::Post) => {
             let mut requested = query_param(&url, "path").unwrap_or_default();
             if requested.is_empty() {
