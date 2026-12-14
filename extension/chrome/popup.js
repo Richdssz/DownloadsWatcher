@@ -1,8 +1,36 @@
 const API = 'http://127.0.0.1:17843';
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const extApi = typeof browser !== 'undefined' ? browser : chrome;
+
 const statusEl = document.querySelector('#status');
+const activeSection = document.querySelector('#active-section');
+const activeListEl = document.querySelector('#active-items');
 const listEl = document.querySelector('#items');
 const footerEl = document.querySelector('#footer');
+
+const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.avif', '.bmp', '.ico']);
+const CATEGORIES = {
+  Instaladores: ['.exe', '.msi', '.bat', '.cmd', '.ps1', '.msix', '.appx'],
+  Documentos: ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.csv', '.ppt', '.pptx', '.txt', '.md', '.epub', '.odt', '.ods', '.rtf'],
+  Compactados: ['.zip', '.rar', '.7z', '.tar', '.gz', '.bz2', '.xz', '.iso'],
+  Imagens: ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico', '.psd', '.avif', '.heic'],
+  Videos: ['.mp4', '.mkv', '.avi', '.mov', '.wmv', '.webm', '.m4v', '.flv'],
+  Audios: ['.mp3', '.wav', '.flac', '.ogg', '.m4a', '.aac', '.opus', '.wma'],
+  Web_Codigo: ['.html', '.htm', '.json', '.xml', '.js', '.css', '.ts', '.tsx', '.jsx', '.py', '.rs', '.cs', '.sql', '.yaml', '.yml']
+};
+
+function extOf(name) {
+  const dot = (name || '').lastIndexOf('.');
+  return dot > 0 ? name.slice(dot).toLowerCase() : '';
+}
+
+function categoryOf(name) {
+  const ext = extOf(name);
+  for (const [cat, exts] of Object.entries(CATEGORIES)) {
+    if (exts.includes(ext)) return cat;
+  }
+  return 'Outros';
+}
 
 function formatSize(bytes) {
   if (!Number.isFinite(bytes) || bytes < 0) return '';
@@ -15,6 +43,29 @@ function formatSize(bytes) {
     i++;
   }
   return `${val.toFixed(val >= 10 ? 0 : 1).replace('.', ',')} ${units[i]}`;
+}
+
+function formatEta(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return '';
+  const s = Math.ceil(seconds);
+  if (s < 60) return `${s}s restantes`;
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  if (m < 60) return rem > 0 ? `${m}m ${rem}s restantes` : `${m}m restantes`;
+  const h = Math.floor(m / 60);
+  return `${h}h ${m % 60}m restantes`;
+}
+
+function formatRelativeTime(iso) {
+  if (!iso) return '';
+  const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (diffSec < 60) return 'agora';
+  const mins = Math.floor(diffSec / 60);
+  if (mins < 60) return `há ${mins} min`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `há ${hrs}h`;
+  const days = Math.floor(hrs / 24);
+  return days === 1 ? 'ontem' : `há ${days}d`;
 }
 
 function makeSvg(paths, viewBox = '0 0 24 24', className = '') {
@@ -36,59 +87,36 @@ function makeSvg(paths, viewBox = '0 0 24 24', className = '') {
 
 function categoryIcon(category) {
   const map = {
-    Instaladores: [
-      'M12 3v12',
-      'M7 10l5 5 5-5',
-      'M5 20h14'
-    ],
-    Documentos: [
-      'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z',
-      'M14 2v6h6',
-      'M8 13h8',
-      'M8 17h6'
-    ],
-    Compactados: [
-      'M21 8v13H3V8',
-      'M1 3h22v5H1z',
-      'M10 12h4'
-    ],
-    Imagens: [
-      'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
-      'M8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z',
-      'M21 15l-5-5L5 21'
-    ],
-    Videos: [
-      'M2 6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z',
-      'M10 9l5 3-5 3z'
-    ],
-    Audios: [
-      'M9 18V5l12-2v13',
-      'M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
-      'M18 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'
-    ],
-    Web_Codigo: [
-      'M16 18l6-6-6-6',
-      'M8 6l-6 6 6 6'
-    ]
+    Instaladores: ['M12 3v12', 'M7 10l5 5 5-5', 'M5 20h14'],
+    Documentos: ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z', 'M14 2v6h6', 'M8 13h8', 'M8 17h6'],
+    Compactados: ['M21 8v13H3V8', 'M1 3h22v5H1z', 'M10 12h4'],
+    Imagens: ['M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z', 'M8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z', 'M21 15l-5-5L5 21'],
+    Videos: ['M2 6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z', 'M10 9l5 3-5 3z'],
+    Audios: ['M9 18V5l12-2v13', 'M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'M18 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'],
+    Web_Codigo: ['M16 18l6-6-6-6', 'M8 6l-6 6 6 6']
   };
-  const paths = map[category] || [
-    'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z',
-    'M14 2v6h6'
-  ];
+  const paths = map[category] || ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z', 'M14 2v6h6'];
   return makeSvg(paths, '0 0 24 24', 'file-icon');
 }
 
+function makeVisualIcon(row) {
+  if (row.url && IMAGE_EXTS.has(extOf(row.name))) {
+    const img = document.createElement('img');
+    img.className = 'file-thumb';
+    img.src = row.url;
+    img.alt = '';
+    img.addEventListener('error', () => img.replaceWith(categoryIcon(row.category)), { once: true });
+    return img;
+  }
+  return categoryIcon(row.category);
+}
+
 function folderIcon() {
-  return makeSvg([
-    'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'
-  ]);
+  return makeSvg(['M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z']);
 }
 
 function copyIcon() {
-  return makeSvg([
-    'M9 9h10v10H9z',
-    'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'
-  ]);
+  return makeSvg(['M9 9h10v10H9z', 'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1']);
 }
 
 function checkIcon() {
@@ -114,6 +142,69 @@ async function postPath(endpoint, filePath) {
   return res.ok;
 }
 
+function renderActiveDownloads(items) {
+  activeListEl.textContent = '';
+  if (!items || !items.length) {
+    activeSection.hidden = true;
+    return 0;
+  }
+
+  activeSection.hidden = false;
+  items.forEach(item => {
+    const li = document.createElement('li');
+    li.className = 'active-row';
+
+    const name = (item.filename || item.url || 'download').replace(/\\/g, '/').split('/').pop() || 'download';
+    const total = item.totalBytes > 0 ? item.totalBytes : 0;
+    const recv = Math.max(0, item.bytesReceived || 0);
+    const pct = total > 0 ? Math.min(100, Math.round((recv / total) * 100)) : null;
+
+    const elapsedSec = item.startTime ? Math.max(0.5, (Date.now() - new Date(item.startTime).getTime()) / 1000) : 0;
+    const speedBps = elapsedSec > 0 && recv > 0 ? recv / elapsedSec : 0;
+
+    let etaText = 'Calculando tempo…';
+    if (item.estimatedEndTime) {
+      const secLeft = (new Date(item.estimatedEndTime).getTime() - Date.now()) / 1000;
+      if (secLeft >= 0) etaText = formatEta(secLeft);
+    } else if (total > 0 && speedBps > 0) {
+      etaText = formatEta((total - recv) / speedBps);
+    }
+
+    const top = document.createElement('div');
+    top.className = 'active-top';
+    const nameEl = document.createElement('span');
+    nameEl.className = 'active-name';
+    nameEl.textContent = name;
+    const badgeEl = document.createElement('span');
+    badgeEl.className = 'active-badge';
+    badgeEl.textContent = `→ ${categoryOf(name)}`;
+    top.append(nameEl, badgeEl);
+
+    const track = document.createElement('div');
+    track.className = 'progress-track';
+    const fill = document.createElement('div');
+    fill.className = 'progress-fill';
+    fill.style.width = pct !== null ? `${Math.max(4, pct)}%` : '40%';
+    track.append(fill);
+
+    const meta = document.createElement('div');
+    meta.className = 'active-meta';
+    const leftMeta = document.createElement('span');
+    const speedText = speedBps > 0 ? ` · ${formatSize(speedBps)}/s` : '';
+    leftMeta.textContent = total > 0
+      ? `${pct}% · ${formatSize(recv)} / ${formatSize(total)}${speedText}`
+      : `${formatSize(recv)} baixados${speedText}`;
+    const rightMeta = document.createElement('span');
+    rightMeta.textContent = etaText;
+    meta.append(leftMeta, rightMeta);
+
+    li.append(top, track, meta);
+    activeListEl.append(li);
+  });
+
+  return items.length;
+}
+
 function render(rows) {
   listEl.textContent = '';
   if (!rows.length) {
@@ -129,9 +220,10 @@ function render(rows) {
   statusEl.textContent = `${rows.length} recentes`;
   footerEl.textContent = 'Clique no arquivo para abrir · Pasta à direita para localizar';
 
-  rows.forEach(row => {
+  rows.forEach((row, idx) => {
     const li = document.createElement('li');
     li.className = 'download-row';
+    li.style.animationDelay = `${Math.min(idx * 18, 180)}ms`;
     if (row.url) {
       li.draggable = true;
       li.addEventListener('dragstart', ev => {
@@ -155,14 +247,16 @@ function render(rows) {
 
     const metaSpan = document.createElement('span');
     metaSpan.className = 'file-meta';
+    const parts = [];
     const sizeText = formatSize(row.size);
-    const folderName = row.category || 'Downloads';
-    metaSpan.textContent = sizeText
-      ? `Concluído — ${sizeText} · ${folderName}`
-      : `Concluído · ${folderName}`;
+    if (sizeText) parts.push(sizeText);
+    parts.push(row.category || 'Downloads');
+    const rel = formatRelativeTime(row.time);
+    if (rel) parts.push(rel);
+    metaSpan.textContent = `Concluído — ${parts.join(' · ')}`;
 
     info.append(nameSpan, metaSpan);
-    mainBtn.append(categoryIcon(row.category), info);
+    mainBtn.append(makeVisualIcon(row), info);
     mainBtn.addEventListener('click', async () => {
       const ok = await postPath('/open', row.path).catch(() => false);
       if (ok) window.close();
@@ -209,7 +303,19 @@ function render(rows) {
   });
 }
 
-async function load() {
+let lastActiveCount = 0;
+
+async function refreshActive() {
+  if (!extApi.downloads) return;
+  const active = await new Promise(resolve => extApi.downloads.search({ state: 'in_progress' }, resolve));
+  const count = renderActiveDownloads(active);
+  if (lastActiveCount > 0 && count === 0) {
+    loadRecent();
+  }
+  lastActiveCount = count;
+}
+
+async function loadRecent() {
   try {
     const res = await fetch(`${API}/recent`);
     if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -218,6 +324,7 @@ async function load() {
   } catch {
     statusEl.textContent = 'Offline';
     footerEl.textContent = 'Inicie o DownloadsWatcher.exe';
+    listEl.textContent = '';
     const empty = document.createElement('li');
     empty.className = 'empty';
     empty.textContent = 'DownloadsWatcher.exe não está rodando.';
@@ -225,4 +332,6 @@ async function load() {
   }
 }
 
-load();
+refreshActive();
+loadRecent();
+setInterval(refreshActive, 500);
