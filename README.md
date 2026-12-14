@@ -112,7 +112,7 @@ Só extensões do Firefox e do Chrome podem chamar a API. Requisições com `Ori
 
 ## 6. Arrastar para o navegador
 
-Itens que o navegador abre (PDF, imagens, áudio, vídeo, texto e web) do popup até a barra de abas do navegador para abrir o arquivo em uma nova aba. Instaladores, compactados e outros tipos que o navegador não abre não ficam arrastáveis. O serviço abre o arquivo no navegador que fez o pedido: Firefox (e derivados como Zen, LibreWolf e Waterfox) ou qualquer navegador baseado em Chromium. Soltar dentro de uma página (WhatsApp Web, Gmail e similares) não funciona, porque o navegador não permite que uma extensão crie um arrasto de arquivo real do disco.
+Itens que o navegador abre (PDF, imagens, áudio, vídeo, texto e web) podem ser arrastados do popup até a barra de abas, para abrir o arquivo em uma nova aba. Instaladores, compactados e outros tipos que o navegador não abre não ficam arrastáveis. O serviço abre o arquivo no navegador que fez o pedido: Firefox (e derivados como Zen, LibreWolf e Waterfox) ou qualquer navegador baseado em Chromium. Soltar dentro de uma página (WhatsApp Web, Gmail e similares) não funciona, porque o navegador não permite que uma extensão crie um arrasto de arquivo real do disco.
 
 ## 7. Como testar e instalar
 
