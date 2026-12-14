@@ -122,7 +122,23 @@ Itens que o navegador abre (PDF, imagens, áudio, vídeo, texto e web) podem ser
 
 ## 7. Como testar e instalar
 
-### Chrome, Edge, Brave, Opera ou Vivaldi
+### Somente o organizador (sem extensão)
+
+**Opção 1 — Pelo GitHub Releases:**
+1. Baixe o `DownloadsWatcher.exe` na [última Release](https://github.com/Richdssz/DownloadsWatcher/releases/latest).
+2. Execute o `DownloadsWatcher.exe` (ele já roda em segundo plano organizando a pasta `Downloads`).
+
+**Opção 2 — Via CMD (baixa da Release, inicia e configura para abrir com o Windows):**
+```cmd
+mkdir "%LOCALAPPDATA%\DownloadsWatcher" 2>nul & curl -L -o "%LOCALAPPDATA%\DownloadsWatcher\DownloadsWatcher.exe" "https://github.com/Richdssz/DownloadsWatcher/releases/latest/download/DownloadsWatcher.exe" && reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v DownloadsWatcher /t REG_SZ /d "\"%LOCALAPPDATA%\DownloadsWatcher\DownloadsWatcher.exe\"" /f && start "" "%LOCALAPPDATA%\DownloadsWatcher\DownloadsWatcher.exe"
+```
+
+Para parar e remover da inicialização do Windows via CMD:
+```cmd
+taskkill /F /IM DownloadsWatcher.exe & reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v DownloadsWatcher /f
+```
+
+### Chrome, Edge, Brave, Opera ou Vivaldi (extensão opcional)
 1. Execute `Testar_Chrome.bat` (ou `testar-chrome.ps1`).
 2. O script verifica se o `DownloadsWatcher.exe` está rodando, copia o caminho de `extension/chrome` para o `Ctrl+V` e abre `chrome://extensions`.
 3. Ative o Modo do desenvolvedor, clique em Carregar sem compactação, cole o caminho com `Ctrl+V` e selecione a pasta.
