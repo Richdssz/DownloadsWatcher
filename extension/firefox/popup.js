@@ -95,8 +95,18 @@ function checkIcon() {
   return makeSvg(['M20 6L9 17l-5-5']);
 }
 
+function detectBrowser() {
+  const ua = navigator.userAgent;
+  if (navigator.brave) return 'brave';
+  if (/Edg\//.test(ua)) return 'edge';
+  if (/OPR\//.test(ua)) return 'opera';
+  if (/Vivaldi/.test(ua)) return 'vivaldi';
+  if (/Firefox\//.test(ua)) return 'firefox';
+  return 'chrome';
+}
+
 async function postPath(endpoint, filePath) {
-  const res = await fetch(`${API}${endpoint}`, {
+  const res = await fetch(`${API}${endpoint}?b=${detectBrowser()}`, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain; charset=utf-8' },
     body: filePath

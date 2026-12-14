@@ -357,10 +357,14 @@ class DownloadsWatcher
         }
 
         string mime = MimeFor(Path.GetExtension(validPath));
-        string fileName = Path.GetFileName(validPath);
-        c.Response.ContentType = mime ?? "application/octet-stream";
         if (mime == null)
-            c.Response.Headers.Add("Content-Disposition", "attachment; filename*=UTF-8''" + Uri.EscapeDataString(fileName));
+        {
+            // tipos que o navegador nao abre nao sao servidos
+            c.Response.StatusCode = 404;
+            c.Response.Close();
+            return;
+        }
+        c.Response.ContentType = mime;
         c.Response.Headers.Add("X-Content-Type-Options", "nosniff");
 
         using (var fs = new FileStream(validPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
@@ -416,7 +420,7 @@ class DownloadsWatcher
               .Append("\",\"category\":\"").Append(Escape(it.Category))
               .Append("\",\"path\":\"").Append(Escape(it.FullPath))
               .Append("\",\"size\":").Append(it.Size)
-              .Append(",\"url\":\"").Append(Escape("http://127.0.0.1:17843/file?token=" + FileToken + "&path=" + Uri.EscapeDataString(it.FullPath)))
+              .Append(",\"url\":\"").Append(MimeFor(Path.GetExtension(it.FullPath)) == null ? "" : Escape("http://127.0.0.1:17843/file?token=" + FileToken + "&path=" + Uri.EscapeDataString(it.FullPath)))
               .Append("\",\"time\":\"").Append(it.TimeUtc.ToString("o")).Append("\"}");
         }
         sb.Append(']');
@@ -460,25 +464,67 @@ class DownloadsWatcher
         return null;
     }
 
+    private static readonly Dictionary<string, string[]> BrowserRelPaths = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+    {
+        { "firefox",   new[] { @"Mozilla Firefox\firefox.exe" } },
+        { "zen",       new[] { @"Zen Browser\zen.exe" } },
+        { "librewolf", new[] { @"LibreWolf\librewolf.exe" } },
+        { "waterfox",  new[] { @"Waterfox\waterfox.exe" } },
+        { "chrome",    new[] { @"Google\Chrome\Application\chrome.exe" } },
+        { "edge",      new[] { @"Microsoft\Edge\Application\msedge.exe" } },
+        { "brave",     new[] { @"BraveSoftware\Brave-Browser\Application\brave.exe" } },
+        { "opera",     new[] { @"Programs\Opera\opera.exe", @"Opera\opera.exe", @"Programs\Opera GX\opera.exe" } },
+        { "vivaldi",   new[] { @"Vivaldi\Application\vivaldi.exe" } }
+    };
+
+    private static readonly string[] GeckoFamily = new[] { "firefox", "zen", "librewolf", "waterfox" };
+    private static readonly string[] ChromiumFamily = new[] { "chrome", "edge", "brave", "opera", "vivaldi" };
+
+    static string FindBrowserExe(string key)
+    {
+        string[] rels;
+        if (!BrowserRelPaths.TryGetValue(key, out rels)) return null;
+        string[] roots = new[]
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
+        };
+        foreach (string root in roots)
+            foreach (string rel in rels)
+            {
+                string p = Path.Combine(root, rel);
+                if (File.Exists(p)) return p;
+            }
+        return null;
+    }
+
+    // hint vem da extensao (?b=), origin define a familia (Gecko ou Chromium)
+    static string ResolveBrowserExe(string hint, string origin)
+    {
+        bool gecko = origin.StartsWith("moz-extension://", StringComparison.OrdinalIgnoreCase);
+        string[] family = gecko ? GeckoFamily : ChromiumFamily;
+
+        if (!string.IsNullOrEmpty(hint) && Array.IndexOf(family, hint.ToLowerInvariant()) >= 0)
+        {
+            string exe = FindBrowserExe(hint);
+            if (exe != null) return exe;
+        }
+        foreach (string key in family)
+        {
+            string exe = FindBrowserExe(key);
+            if (exe != null) return exe;
+        }
+        return null;
+    }
+
     static void OpenFileSmart(string validPath, HttpListenerRequest req)
     {
         string ext = Path.GetExtension(validPath);
         if (BrowserViewableExts.Contains(ext))
         {
             string origin = req.Headers["Origin"] ?? "";
-            string ua = req.UserAgent ?? "";
-            string browserExe = null;
-
-            if (origin.StartsWith("moz-extension://", StringComparison.OrdinalIgnoreCase) ||
-                ua.IndexOf("Firefox", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                browserExe = FindFirstExisting(FirefoxCandidatePaths);
-            }
-            else if (origin.StartsWith("chrome-extension://", StringComparison.OrdinalIgnoreCase) ||
-                     ua.IndexOf("Chrome", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                browserExe = FindFirstExisting(ChromeCandidatePaths);
-            }
+            string browserExe = ResolveBrowserExe(req.QueryString["b"], origin);
 
             if (browserExe != null)
             {

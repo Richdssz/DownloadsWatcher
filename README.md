@@ -106,17 +106,17 @@ O servidor local escuta apenas em `127.0.0.1` e rejeita qualquer caminho fora de
 - `GET /recent`: lista os 30 arquivos mais recentes encontrados nas subpastas de `Downloads`.
 - `POST /open`: abre PDFs, imagens, mÃ­dias e arquivos de texto ou web no navegador de origem (Firefox ou Chrome), e os demais arquivos no aplicativo padrÃ£o do Windows.
 - `POST /reveal`: abre o Windows Explorer com o arquivo selecionado (`/select`).
-- `GET /file`: serve o arquivo para ser arrastado do popup até a barra de abas do navegador. Exige um token aleatório gerado a cada execução, e HTML é entregue como texto para nunca rodar com origem local.
+- `GET /file`: serve o arquivo para ser arrastado do popup até a barra de abas do navegador. Só atende tipos que o navegador abre (PDF, imagens, áudio, vídeo, texto). Exige um token aleatório gerado a cada execução, e HTML é entregue como texto para nunca rodar com origem local.
 
 Só extensões do Firefox e do Chrome podem chamar a API. Requisições com `Origin` de qualquer site comum recebem `403`.
 
 ## 6. Arrastar para o navegador
 
-Cada item do popup pode ser arrastado até a barra de abas do navegador para abrir o arquivo em uma nova aba. Soltar dentro de uma página (WhatsApp Web, Gmail e similares) não funciona, porque o navegador não permite que uma extensão crie um arrasto de arquivo real do disco.
+Itens que o navegador abre (PDF, imagens, áudio, vídeo, texto e web) do popup até a barra de abas do navegador para abrir o arquivo em uma nova aba. Instaladores, compactados e outros tipos que o navegador não abre não ficam arrastáveis. O serviço abre o arquivo no navegador que fez o pedido: Firefox (e derivados como Zen, LibreWolf e Waterfox) ou qualquer navegador baseado em Chromium. Soltar dentro de uma página (WhatsApp Web, Gmail e similares) não funciona, porque o navegador não permite que uma extensão crie um arrasto de arquivo real do disco.
 
 ## 7. Como testar e instalar
 
-### Chrome, Edge ou Brave
+### Chrome, Edge, Brave, Opera ou Vivaldi
 1. Execute `Testar_Chrome.bat` (ou `testar-chrome.ps1`).
 2. O script verifica se o `DownloadsWatcher.exe` estÃ¡ rodando, copia o caminho de `extension/chrome` para o `Ctrl+V` e abre `chrome://extensions`.
 3. Ative o Modo do desenvolvedor, clique em Carregar sem compactaÃ§Ã£o, cole o caminho com `Ctrl+V` e selecione a pasta.
