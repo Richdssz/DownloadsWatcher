@@ -1,0 +1,40 @@
+﻿[
+    {
+        "Impl":  "C# (.NET Framework)",
+        "ExeKB":  20,
+        "StartupMs":  669.8,
+        "IdleWS_MB":  22.7,
+        "IdlePrivate_MB":  18.2,
+        "IdleCPU_ms_10s":  0,
+        "Health_p50_ms":  0.21,
+        "Health_p95_ms":  0.27,
+        "Recent_p50_ms":  11.09,
+        "Recent_p95_ms":  13.57,
+        "Recent_max_ms":  20.34,
+        "Organize300_s":  5.28,
+        "Organize_CPU_ms":  516,
+        "Moved":  300,
+        "PeakWS_MB":  30,
+        "AfterWS_MB":  30,
+        "AfterPriv_MB":  24.6
+    },
+    {
+        "Impl":  "Rust (tiny_http)",
+        "ExeKB":  486,
+        "StartupMs":  564.7,
+        "IdleWS_MB":  5.6,
+        "IdlePrivate_MB":  1.1,
+        "IdleCPU_ms_10s":  0,
+        "Health_p50_ms":  0.24,
+        "Health_p95_ms":  0.27,
+        "Recent_p50_ms":  1.34,
+        "Recent_p95_ms":  1.63,
+        "Recent_max_ms":  2.6,
+        "Organize300_s":  6.12,
+        "Organize_CPU_ms":  422,
+        "Moved":  300,
+        "PeakWS_MB":  6.4,
+        "AfterWS_MB":  6.4,
+        "AfterPriv_MB":  1.8
+    }
+]
